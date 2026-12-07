@@ -22,6 +22,8 @@
  */
 namespace format {
 
+    constexpr uint32_t MAX_PAYLOAD_SIZE = 1024 * 1024 * 16; //16MB
+
     /**
      * @brief Writes an arithmetic value as raw binary bytes.
      *
@@ -97,6 +99,11 @@ namespace format {
      */
     inline std::string readString(std::istream &in) {
         auto len = readValue<uint32_t>(in);
+
+        if(len > MAX_PAYLOAD_SIZE) {
+            throw std::runtime_error("String length exceeds maximum allowed size");
+        }
+
         std::string s(len, '\0');
         in.read(s.data(), len);
         if (!in) throw std::runtime_error("Unexpected end of file");

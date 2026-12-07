@@ -71,17 +71,80 @@ lsn u64 | owner_id u64 | op u8 | key (string) | value (string, PUT only)
 
 op: 0x01 = PUT, 0x02 = REMOVE (no value)
 
-## Communication protocol
+## Communication protocol (TCP)
 
-### REQUEST
-Binary protocol for a request sent by a client:
-1 byte: command (put, remove, login...)
-4 byte: payload size
-N byte: payload
+Binary request/response protocol over TCP. 
+The client sends a request and waits for the corresponding response; the connection remains open, and each connection has its own session.
 
-### RESPONSE
-Binary protocol for a response sent by the server:
-1 byte: success
-4 byte: payload size
-N byte: payload
+All multi-byte integers are transmitted using the machine's native byte order (no network byte order conversion is performed, therefore little-endian in practice).
 
+### Base types used
+
+| Type     | Codifica                                                      |
+|----------|---------------------------------------------------------------|
+| `uint8`  | 1 byte                                                        |
+| `uint32` | 4 byte                                                        |
+| `string` | `uint32` length + N byte of data (without terminator `\0`)    |
+
+### Richiesta (client → server)
+
+| Field         | Dimension            | Description                         |
+|---------------|---------------------:|-------------------------------------|
+| `command`     | 1 byte               | Command code                        |
+| `payloadSize` | 4 byte               | Payload length (bytes)              |
+| `payload`     | `payloadSize` byte   | Arguments, coded as `string`        |
+
+### Comands
+
+| Codice | Comando      | Auth | Payload                                        | Payload response (if `success=1`) |
+|-------:|--------------|:----:|------------------------------------------------|-----------------------------------|
+| 1      | `CreateUser` | no   | `string` username , `string` password hash     | user Id (see notes)               |
+| 2      | `Login`      | no   | `string` credenziale 1, `string` password hash | `"Login successful"`              |
+| 3      | `Put`        | sì   | `string` key, `string` value                   | empty                             |
+| 4      | `Get`        | sì   | `string` key                                   | key associated value              |
+| 5      | `Has`        | sì   | `string` key                                   | `"true"`                          |
+| 6      | `Remove`     | sì   | `string` key                                   | `"Removed"`                       |
+| 7      | `DeleteUser` | sì   | none (`payloadSize = 0`)                       | `"Success"`                       |
+
+An unknown code get as response the `"Unknown command"` error.
+Code 8 (invalid) closes the connection without a response.
+
+### Risposta (server → client)
+
+| Field         | Dimension            | Description                                 |
+|---------------|---------------------:|---------------------------------------------|
+| `success`     | 1 byte               | `1` = success, `0` = error                  |
+| `payloadSize` | 4 byte               | Length (byte) of the next field             |
+| `payload`     | `payloadSize` byte   | A `string` (`uint32` + data)       |
+
+Note: The response payload is itself a string, and therefore contains a second length prefix. The value of payloadSize is always 4 + text_length. 
+For an empty payload, payloadSize = 4, and the 4 bytes are 00 00 00 00.
+
+If an error occurs (success = 0), the payload contains a textual error message
+
+### Messaggi di errore
+
+| Messagge                 | When?                                            |
+|--------------------------|--------------------------------------------------|
+| `Authentication failed`  | `Login` with wrong credentials                   |
+| `Not authenticated`      | protect command before the `Login`               |
+| `Key not found`          | `Get`, `Has`, `Remove` on a not existent key     |
+| `Unknown command`        | unknown command code                             |
+| (exception text)         | internal error during the computation            |
+
+ `Has` on a non-existent key returns success = 0 and "Key not found"; there is no distinct "false" response separate from an error.
+
+### Session
+
+Authentication state is maintained per connection: Login associates a user with the socket, and subsequent commands do not carry credentials.
+
+CreateUser does not automatically log the user in.
+
+DeleteUser terminates the session (authenticated = false).
+
+After an inactivity timeout (MAX_IDLE, 6 minutes), the connection is closed..
+
+## NOTES
+- When a new user is created, the response send the id as a string and not as a uint64_t type.
+- Max payload size is set to 16MB.
+- Max idle for the client disconnection is set to 6 minutes.

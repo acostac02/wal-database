@@ -27,3 +27,7 @@ add_executable(kwdb main.cpp
         server/Command.h
         server/RequestParser.h
 )
+
+if(WIN32)
+    target_link_libraries(kwdb PRIVATE ws2_32)
+endif()
