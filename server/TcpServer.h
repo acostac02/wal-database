@@ -6,10 +6,10 @@
 #define KWDB_TCPSERVER_H
 
 #include "../storage/storage_engine/StorageEngine.h"
-#include "Request.h"
-#include "Response.h"
+#include "../common/protocol/Request.h"
+#include "../common/protocol/Response.h"
 #include "Session.h"
-#include "SocketDefs.h"
+#include "../common/protocol/SocketDefs.h"
 #include "RequestParser.h"
 #include "../common/format.h"
 #include <cstdint>

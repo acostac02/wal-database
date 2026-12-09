@@ -32,5 +32,4 @@ inline void closeSocket(const SocketHandle socket) {
     close(socket);
 #endif
 }
-
-#endif //KWDB_SOCKETDEFS_H
+#endif

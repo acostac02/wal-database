@@ -1,7 +1,27 @@
 #include <filesystem>
+#include <iostream>
 
 #include "test/test.h"
+#include "server/TcpServer.h"
+#include "client/TcpClient.h"
+#include <thread>
 
 int main() {
-    secondRun();
+    TcpServer server(
+        8080,
+        1024ULL * 1024 * 1024,
+        1024 * 1024
+    );
+
+    std::thread serverThread([&server]() { server.run(); });
+
+    serverThread.detach();
+
+    std::this_thread::sleep_for(
+        std::chrono::milliseconds(200)
+    );
+
+    TcpClient client("127.0.0.1", 8080);
+
+   client.checkConnection();
 }

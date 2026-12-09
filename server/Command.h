@@ -5,7 +5,7 @@
 #ifndef KWDB_COMMAND_H
 #define KWDB_COMMAND_H
 
-#pragma once
+#include <cstdint>
 
 enum class Command : uint8_t {
     CreateUser = 1,
@@ -15,6 +15,7 @@ enum class Command : uint8_t {
     Has        = 5,
     Remove     = 6,
     DeleteUser = 7,
+    Ping       = 8,
     Invalid
 };
 #endif //KWDB_COMMAND_H

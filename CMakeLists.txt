@@ -20,10 +20,24 @@ add_executable(kwdb main.cpp
         storage/storage_engine/StorageEngine.h
         server/TcpServer.cpp
         server/TcpServer.h
-        server/Request.h
-        server/Response.h
+        common/protocol/Request.h
+        common/protocol/Response.h
         server/Session.h
-        server/SocketDefs.h
         server/Command.h
         server/RequestParser.h
+        server/TcpServer.cpp
+        client/TcpClient.cpp
+        client/TcpClient.h
+        client/TcpClient.h
+        common/protocol/protocolUtils.cpp
 )
+
+target_include_directories(
+        kwdb
+        PRIVATE
+        ${CMAKE_SOURCE_DIR}
+)
+
+if(WIN32)
+    target_link_libraries(kwdb PRIVATE ws2_32)
+endif()

@@ -6,7 +6,7 @@
 #define KWDB_REQUESTPARSER_H
 
 #include <string>
-#include "Request.h"
+#include "../common/protocol/Request.h"
 #include "../common/format.h"
 
 /**

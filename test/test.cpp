@@ -1,8 +1,10 @@
+#include "test.h"
 #include <cassert>
 
-#include "../database/database.h"
+
+#include "../storage/database/database/database.h"
 #include <iostream>
-#include "../storage_engine/StorageEngine.h"
+#include "../storage/storage_engine/StorageEngine.h"
 
 namespace {
     const std::filesystem::path DB_DIR = "../dbfile";

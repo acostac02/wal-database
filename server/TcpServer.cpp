@@ -3,6 +3,9 @@
 //
 
 #include "TcpServer.h"
+
+#include "../common/protocol/protocolUtils.h"
+#include "../common/protocol/SocketDefs.h"
 #include "Session.h"
 
 #include <chrono>
@@ -17,77 +20,22 @@
 #endif
 
 namespace {
-    constexpr auto MAX_IDLE = std::chrono::minutes(20); //Client disconnection for inactivity
+    constexpr auto MAX_IDLE = std::chrono::milliseconds(5*60*1000); //Client disconnection for inactivity 5 minutes
 
-    /**
-     * @brief Reads an exact number of bytes from a socket.
-     *
-     * Repeatedly calls recv() until the requested number of bytes has been received. This function is
-     * required because a single recv() call may return fewer bytes than requested even when additional
-     * data is available.
-     *
-     * @param sock Source socket.
-     * @param buffer Destination buffer.
-     * @param size Number of bytes to read.
-     *
-     * @throws std::runtime_error If the connection is closed or a receive error occurs before all bytes
-     *                            are read.
-     */
-    void readExact(
-        const SocketHandle sock,
-        char *buffer,
-        const size_t size
-    ) {
-        size_t total = 0;
-        while (total < size) {
-            int received = recv(
-                sock,
-                buffer + total,
-                static_cast<int>(size - total),
-                0
-            );
-
-            if (received <= 0) {
-                throw std::runtime_error("connection closed");
-            }
-            total += received;
-        }
-    }
-
-    /**
-     * @brief Sends an exact number of bytes through a socket.
-     *
-     * Repeatedly calls send() until the entire buffer has been transmitted. This function is required
-     * because a single send() call may transfer only part of the provided data.
-     *
-     * @param sock Destination socket.
-     * @param data Buffer containing the bytes to send.
-     * @param size Number of bytes to transmit.
-     *
-     * @throws std::runtime_error If the connection is closed or a transmission error occurs before all
-     *                            bytes are sent.
-     */
-    void sendExact(
-        const SocketHandle sock,
-        const char *data,
-        const size_t size
-    ) {
-        size_t total = 0;
-
-        while (total < size) {
-            int sent = send(
-                sock,
-                data + total,
-                static_cast<int>(size - total),
-                0
-            );
-
-            if (sent == SOCKET_ERROR) {
-                throw std::runtime_error("Failed to send data");
-            }
-
-            total += sent;
-        }
+    void setSocketTimeout(SocketHandle sock, std::chrono::milliseconds ms) {
+    #ifdef _WIN32
+        DWORD timeout = static_cast<DWORD>(ms.count());   // su Windows sono millisecondi
+        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO,
+                reinterpret_cast<const char *>(&timeout), sizeof(timeout));
+        setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO,
+                reinterpret_cast<const char *>(&timeout), sizeof(timeout));
+    #else
+        timeval tv{};
+        tv.tv_sec  = static_cast<time_t>(ms.count() / 1000);
+        tv.tv_usec = static_cast<suseconds_t>((ms.count() % 1000) * 1000);
+        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    #endif
     }
 }
 
@@ -146,7 +94,7 @@ TcpServer::TcpServer(
                SOL_SOCKET,
                SO_REUSEADDR,
                &enable,
-               sizeof(enable
+               sizeof(enable)
                );
 #endif
 
@@ -193,9 +141,22 @@ Request TcpServer::readRequest(const clientConnection &cliConn) {
     uint8_t command;
     readExact(cliConn.socket, reinterpret_cast<char *>(&command), sizeof(command));
 
+    std::cout << "Command="
+          << static_cast<int>(command)
+          << '\n';
+
     //read 4 bytes for the payload size
     uint32_t payloadSize;
     readExact(cliConn.socket, reinterpret_cast<char *>(&payloadSize), sizeof(payloadSize));
+
+    std::cout << "PayloadSize="
+          << payloadSize
+          << '\n';
+
+
+    if (payloadSize > format::MAX_PAYLOAD_SIZE) {
+        throw std::runtime_error("Payload size exceeds maximum allowed size");
+    }
 
     //initialize the payload string with all 0 and read the content
     std::string payload(payloadSize, '\0');
@@ -221,7 +182,7 @@ Response TcpServer::processRequest(const Request &req, Session &session) {
             case Command::CreateUser: {
                 const auto userId = storage_.createUser(req.args[0], req.args[1]);
                 resp.success = true;
-                resp.payload = userId; //remember when the user receive the response that is uint64
+                resp.payload = std::to_string(userId); //remember when the user receive the response that is uint64
                 break;
             }
 
@@ -245,6 +206,7 @@ Response TcpServer::processRequest(const Request &req, Session &session) {
                 if (!session.authenticated) {
                     resp.success = false;
                     resp.payload = "Not authenticated";
+                    break;
                 }
 
                 storage_.put(session.userId, req.args[0], req.args[1]);
@@ -257,6 +219,7 @@ Response TcpServer::processRequest(const Request &req, Session &session) {
                 if (!session.authenticated) {
                     resp.success = false;
                     resp.payload = "Not authenticated";
+                    break;
                 }
 
                 auto value = storage_.get(session.userId, req.args[0]);
@@ -276,6 +239,7 @@ Response TcpServer::processRequest(const Request &req, Session &session) {
                 if (!session.authenticated) {
                     resp.success = false;
                     resp.payload = "Not authenticated";
+                    break;
                 }
 
                 if (bool has = storage_.has(session.userId, req.args[0]); !has) {
@@ -295,6 +259,8 @@ Response TcpServer::processRequest(const Request &req, Session &session) {
                     resp.payload = "Not authenticated";
                     break;
                 }
+
+                storage_.deleteUser(session.userId);
 
                 session.authenticated = false;
                 session.userId = 0;
@@ -325,6 +291,12 @@ Response TcpServer::processRequest(const Request &req, Session &session) {
             case Command::Invalid: {
                 resp.success = false;
                 resp.payload = "Invalid command";
+                break;
+            }
+
+            case Command::Ping: {
+                resp.success = true;
+                resp.payload = "PONG";
                 break;
             }
 
@@ -379,28 +351,40 @@ void TcpServer::sendResponse(const clientConnection &cliConn, const Response &re
  * @param cliConn client connection, include the socket and address
  */
 void TcpServer::handleCLient(const clientConnection &cliConn) {
+
+      struct SocketCloser {
+        SocketHandle s;
+        ~SocketCloser() { closeSocket(s); }
+    } closer{cliConn.socket};
+
+    setSocketTimeout(cliConn.socket, MAX_IDLE); 
+
     Session session{};
 
-    auto lastActivity = std::chrono::steady_clock::now();
+    try{
 
-    while (true) {
-        auto now = std::chrono::steady_clock::now();
-        if (now - lastActivity > MAX_IDLE) {
-            break;
+        while (true) {
+            std::cout << "Reading request...\n";
+
+            Request req = readRequest(cliConn);
+
+            std::cout << "Request read\n";
+
+            Response resp = processRequest(req, session);
+
+            std::cout << "Response created\n";
+
+            sendResponse(cliConn, resp);
+
+            std::cout << "Response sent\n";
         }
 
-        Request req = readRequest(cliConn);
-        lastActivity = std::chrono::steady_clock::now();
-
-        if (req.command == Command::Invalid) {
-            break;
-        }
-
-        Response resp = processRequest(req, session);
-        sendResponse(cliConn, resp);
-    }
-
-    closeSocket(cliConn.socket);
+    } catch (const std::exception &e) {
+        //disconnection, timeout, payload size too big... Close the current connection  
+        std::cerr << "[SERVER] Client connection error: "
+              << e.what()
+              << std::endl;
+    }   
 }
 
 /**

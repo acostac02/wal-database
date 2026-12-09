@@ -5,7 +5,10 @@
 #ifndef KWDB_REQUEST_H
 #define KWDB_REQUEST_H
 
-#include "Command.h"
+#include "../../server/Command.h"
+#include <vector>
+#include <string>
+
 struct clientConnection;
 
 struct Request {
