@@ -10,6 +10,7 @@
 #include <istream>
 #include <ostream>
 #include <string>
+#include <iostream>
 
 /**
  * @brief Binary serialization utilities.
@@ -21,7 +22,6 @@
  * since the binary format does not store field names or type information.
  */
 namespace format {
-
     constexpr uint32_t MAX_PAYLOAD_SIZE = 1024 * 1024 * 16; //16MB
 
     /**
@@ -100,7 +100,11 @@ namespace format {
     inline std::string readString(std::istream &in) {
         auto len = readValue<uint32_t>(in);
 
-        if(len > MAX_PAYLOAD_SIZE) {
+        std::cout << "[SERVER] string len = "
+                << len
+                << '\n';
+
+        if (len > MAX_PAYLOAD_SIZE) {
             throw std::runtime_error("String length exceeds maximum allowed size");
         }
 

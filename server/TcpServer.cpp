@@ -266,7 +266,7 @@ Response TcpServer::processRequest(const Request &req, Session &session) {
                 session.userId = 0;
 
                 resp.success = true;
-                resp.payload = "Success";
+                resp.payload = "SUCCESS";
                 break;
             }
 

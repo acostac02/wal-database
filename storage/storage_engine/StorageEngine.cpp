@@ -4,6 +4,7 @@
 
 #include "StorageEngine.h"
 
+#include "crypto/PasswordHasher.h"
 #include <iostream>
 #include <mutex>
 
@@ -173,17 +174,17 @@ bool StorageEngine::has(
  * the corresponding user identifier when authentication succeeds.
  *
  * @param username Username to authenticate.
- * @param passwordHash Password hash associated with the account.
+ * @param password Password hash associated with the account.
  * @return The authenticated user identifier, or std::nullopt if
  *         authentication fails.
  */
 std::optional<uint64_t> StorageEngine::authenticate(
     const std::string &username,
-    const std::string &passwordHash
+    const std::string &password
 ) const {
     return usersDb_.authenticate(
         username,
-        passwordHash
+        password
     );
 }
 
@@ -194,25 +195,30 @@ std::optional<uint64_t> StorageEngine::authenticate(
  * and the user is then added to the user database. Finally, the checkpoint condition is evaluated.
  *
  * @param username Username associated with the new account.
- * @param passwordHash Password hash associated with the account.
+ * @param password Password hash associated with the account.
  * @return The identifier assigned to the newly created user.
  */
 uint64_t StorageEngine::createUser(
     const std::string &username,
-    const std::string &passwordHash) {
+    const std::string &password) {
+
+    if (usersDb_.usernameExists(username)) {
+        throw std::runtime_error("Username already exists");
+    }
 
     const uint64_t id = usersDb_.reserveUserId();
+    std::string hash = PasswordHasher::generateHash(password);
 
     wal_.appendCreateUser(
         id,
         username,
-        passwordHash
+        hash
     );
 
     usersDb_.createUser(
         id,
         username,
-        passwordHash
+        hash
     );
 
     checkForCheckpoint();

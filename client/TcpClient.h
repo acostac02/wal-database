@@ -23,17 +23,17 @@ class TcpClient {
     void checkConnection();
     void disconnect();
 
-    Response createUser(std::string &username, std::string &password);
+    Response createUser(const std::string &username, const std::string &password);
 
-    Response login(std::string &username, std::string &password);
+    Response login(const std::string &username, const std::string &password);
 
-    Response put(std::string &key, std::string &value);
+    Response put(const std::string &key, const std::string &value);
 
-    Response get(std::string &key);
+    Response get(const std::string &key);
 
-    Response has(std::string &key);
+    Response has(const std::string &key);
 
-    Response remove(std::string &key);
+    Response remove(const std::string &key);
 
     Response deleteUser();
 
@@ -41,6 +41,7 @@ class TcpClient {
     SocketHandle socket_ = INVALID_SOCKET_HANDLE;
 
     Response readResponse();
+    Response packAndSend(const Command &cmd, const std::vector<std::string> &args);
 
 };
 

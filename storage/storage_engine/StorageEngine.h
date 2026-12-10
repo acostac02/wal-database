@@ -56,12 +56,12 @@ public:
 
     std::optional<uint64_t> authenticate(
         const std::string &username,
-        const std::string &passwordHash
+        const std::string &password
     ) const;
 
     uint64_t createUser(
         const std::string &username,
-        const std::string &passwordHash
+        const std::string &password
     );
 
     void deleteUser(uint64_t userId);

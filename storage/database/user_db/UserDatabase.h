@@ -42,6 +42,8 @@ public:
     void saveToDisk();
     void loadFromDisk();
 
+    bool usernameExists(const std::string &username);
+
 private:
 
     std::filesystem::path path_;

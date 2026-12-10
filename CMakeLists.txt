@@ -30,6 +30,8 @@ add_executable(kwdb main.cpp
         client/TcpClient.h
         client/TcpClient.h
         common/protocol/protocolUtils.cpp
+        crypto/PasswordHasher.cpp
+        crypto/PasswordHasher.h
 )
 
 target_include_directories(

@@ -1,1 +1,1 @@
-Inserted current open wal segment as member of WAL to avoid opening multiple times for insertion.
+Implement client functions

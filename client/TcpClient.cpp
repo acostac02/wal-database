@@ -1,12 +1,12 @@
 #include "TcpClient.h"
 
 #include <iostream>
-
-#include "../common/format.h"
+#include <cstdint>
 #include <sstream>
-#include "../common/protocol/Request.h"
 #include <stdexcept>
 
+#include "../common/format.h"
+#include "../common/protocol/Request.h"
 #include "../common/protocol/protocolUtils.h"
 
 TcpClient::TcpClient(const std::string &serverAddress, uint16_t port) {
@@ -83,7 +83,6 @@ Response TcpClient::readResponse() {
  * Serializes request command and related payload, send the request to the server by using the function sendExact().
  *
  * @param req the request to send
- * @param serverConn established server connection
  * @return the server response
  */
 Response TcpClient::sendRequest(const Request &req) {
@@ -101,7 +100,8 @@ Response TcpClient::sendRequest(const Request &req) {
     uint32_t payloadSize = static_cast<uint32_t>(payloadData.size());
 
     sendExact(socket_, reinterpret_cast<const char *>(&command), sizeof(command));
-    sendExact(socket_, reinterpret_cast<const char *>(&payloadSize), sizeof(payload));
+    sendExact(socket_, reinterpret_cast<const char *>(&payloadSize), sizeof(payloadSize));
+    sendExact(socket_,payloadData.data(),payloadData.size());
 
     return readResponse();
 }
@@ -148,4 +148,79 @@ void TcpClient::checkConnection() {
                 << e.what()
                 << '\n';
     }
+}
+
+/**
+ * @brief Support function, used to avoid code duplication in the client request methods.
+ * Create and send the request with the desired command and arguments.
+ *
+ * @param cmd the requested command
+ * @param args parameters
+ * @return the server response
+ */
+Response TcpClient::packAndSend(const Command &cmd, const std::vector<std::string> &args) {
+    Request r{
+        cmd,
+        args
+    };
+
+    return sendRequest(r);
+}
+
+Response TcpClient::createUser(
+    const std::string &username,
+    const std::string &password) {
+    return packAndSend(
+        Command::CreateUser,
+        {username, password}
+    );
+}
+
+Response TcpClient::deleteUser() {
+    return packAndSend(
+        Command::DeleteUser,
+        {}
+    );
+}
+
+Response TcpClient::login(
+    const std::string &username,
+    const std::string &password) {
+    return packAndSend(
+        Command::Login,
+        {username, password}
+    );
+}
+
+Response TcpClient::put(
+    const std::string &key,
+    const std::string &value) {
+    return packAndSend(
+        Command::Put,
+        {key, value}
+    );
+}
+
+Response TcpClient::get(
+    const std::string &key) {
+    return packAndSend(
+        Command::Get,
+        {key}
+    );
+}
+
+Response TcpClient::has(
+    const std::string &key) {
+    return packAndSend(
+        Command::Has,
+        {key}
+    );
+}
+
+Response TcpClient::remove(
+    const std::string &key) {
+    return packAndSend(
+        Command::Remove,
+        {key}
+    );
 }

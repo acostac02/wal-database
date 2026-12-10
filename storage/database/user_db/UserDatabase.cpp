@@ -10,6 +10,7 @@
 
 #include "../../../common/format.h"
 #include "../../../common/file_operations/fileio.h"
+#include "crypto/PasswordHasher.h"
 
 #include <utility>
 #include <windows.h>
@@ -268,7 +269,12 @@ std::optional<uint64_t> UserDatabase::authenticate(const std::string &name, cons
 
     const uint64_t userId = it->second;
     const User &user = users_.at(userId);
-    if (user.passwordHash == password) {
+
+    std::string hash = PasswordHasher::generateHash(password);
+
+    if (PasswordHasher::verifyHash(
+        password,
+        user.passwordHash)) {
         return userId;
     }
     return std::nullopt;
@@ -303,3 +309,13 @@ void UserDatabase::applyDeleteUser(uint64_t id) {
 
 namespace udb {
 } // udb
+
+/**
+ *
+ * Check if a username is present in the name map.
+ */
+bool UserDatabase::usernameExists(const std::string &username) {
+    std::shared_lock lock(mutex_);
+
+    return byName_.contains(username);
+}
